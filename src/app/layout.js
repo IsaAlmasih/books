@@ -1,27 +1,15 @@
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-// import Header from "@/components/header/header";
-
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 
 export const metadata = {
   title: "Товары",
-  description:"Наполни свою жизнь"
+  description: "Наполни свою жизнь",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
         {/* <Header></Header> */}
         {children}
       </body>
