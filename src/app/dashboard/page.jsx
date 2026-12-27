@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import styles from "./styles.module.css";
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [category, setCategory] = useState("all");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/dashboard")
@@ -24,14 +26,61 @@ export default function DashboardPage() {
 
   if (error)
     return (
-      <div className={styles.page}>
-        <div className={styles.err}>{error}</div>
+      <div className={styles.shell}>
+        <aside
+          className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
+        >
+          <div className={styles.brand}>Учёт материалов</div>
+          <nav className={styles.nav}>
+            <Link
+              href="/"
+              className={styles.navItem}
+              onClick={() => setMenuOpen(false)}
+            >
+              Остатки
+            </Link>
+            <Link
+              href="/categories"
+              className={styles.navItem}
+              onClick={() => setMenuOpen(false)}
+            >
+              Категории
+            </Link>
+          </nav>
+        </aside>
+        <div className={styles.main}>
+          <div className={styles.err}>{error}</div>
+        </div>
       </div>
     );
+
   if (!data)
     return (
-      <div className={styles.page}>
-        <div className={styles.empty}>Загрузка…</div>
+      <div className={styles.shell}>
+        <aside
+          className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
+        >
+          <div className={styles.brand}>Учёт материалов</div>
+          <nav className={styles.nav}>
+            <Link
+              href="/"
+              className={styles.navItem}
+              onClick={() => setMenuOpen(false)}
+            >
+              Остатки
+            </Link>
+            <Link
+              href="/categories"
+              className={styles.navItem}
+              onClick={() => setMenuOpen(false)}
+            >
+              Категории
+            </Link>
+          </nav>
+        </aside>
+        <div className={styles.main}>
+          <div className={styles.empty}>Загрузка…</div>
+        </div>
       </div>
     );
 
@@ -50,77 +99,117 @@ export default function DashboardPage() {
   const lowCount = rows.filter((r) => r.isLow).length;
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Остатки материалов</h1>
-        <div className={styles.filters}>
-          {categories.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCategory(c)}
-              className={`${styles.chip} ${category === c ? styles.chipActive : ""}`}
-            >
-              {c === "all" ? "Все категории" : c}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className={styles.shell}>
+      <button
+        className={styles.burger}
+        onClick={() => setMenuOpen((v) => !v)}
+        aria-label="Меню"
+      >
+        <span />
+        <span />
+        <span />
+      </button>
 
-      {lowCount > 0 && (
-        <div className={styles.alert}>
-          Внимание: {lowCount} позиц. ниже минимума — пора оприходовать закупку
-        </div>
-      )}
+      <aside
+        className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
+      >
+        <div className={styles.brand}>Учёт материалов</div>
+        <nav className={styles.nav}>
+          <Link
+            href="/"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Остатки
+          </Link>
+          <Link
+            href="/categories"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Категории
+          </Link>
+        </nav>
+      </aside>
 
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th>Материал</th>
-            <th>Категория</th>
-            <th className={styles.num}>Остаток</th>
-            <th className={styles.num}>Минимум</th>
-            <th>Статус</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className={r.isNegative ? styles.rowNegative : ""}>
-              <td className={styles.name}>{r.name}</td>
-              <td>{r.category_name}</td>
-              <td
-                className={`${styles.num} ${r.isNegative ? styles.negative : ""}`}
-              >
-                {r.balance} {r.unit}
-              </td>
-              <td className={styles.num}>
-                {r.min} {r.unit}
-              </td>
-              <td>
-                {r.isNegative ? (
-                  <span className={`${styles.badge} ${styles.badgeDanger}`}>
-                    в минус
-                  </span>
-                ) : r.isLow ? (
-                  <span className={`${styles.badge} ${styles.badgeWarn}`}>
-                    ниже минимума
-                  </span>
-                ) : (
-                  <span className={`${styles.badge} ${styles.badgeOk}`}>
-                    в наличии
-                  </span>
-                )}
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={5} className={styles.empty}>
-                Материалов пока нет
-              </td>
-            </tr>
+      <div className={styles.main}>
+        <div className={styles.page}>
+          <header className={styles.header}>
+            <h1 className={styles.title}>Остатки материалов</h1>
+            <div className={styles.filters}>
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCategory(c)}
+                  className={`${styles.chip} ${category === c ? styles.chipActive : ""}`}
+                >
+                  {c === "all" ? "Все категории" : c}
+                </button>
+              ))}
+            </div>
+          </header>
+
+          {lowCount > 0 && (
+            <div className={styles.alert}>
+              Внимание: {lowCount} позиц. ниже минимума — пора оприходовать
+              закупку
+            </div>
           )}
-        </tbody>
-      </table>
+
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Материал</th>
+                <th>Категория</th>
+                <th className={styles.num}>Остаток</th>
+                <th className={styles.num}>Минимум</th>
+                <th>Статус</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr
+                  key={r.id}
+                  className={r.isNegative ? styles.rowNegative : ""}
+                >
+                  <td className={styles.name}>{r.name}</td>
+                  <td>{r.category_name}</td>
+                  <td
+                    className={`${styles.num} ${r.isNegative ? styles.negative : ""}`}
+                  >
+                    {r.balance} {r.unit}
+                  </td>
+                  <td className={styles.num}>
+                    {r.min} {r.unit}
+                  </td>
+                  <td>
+                    {r.isNegative ? (
+                      <span className={`${styles.badge} ${styles.badgeDanger}`}>
+                        в минус
+                      </span>
+                    ) : r.isLow ? (
+                      <span className={`${styles.badge} ${styles.badgeWarn}`}>
+                        ниже минимума
+                      </span>
+                    ) : (
+                      <span className={`${styles.badge} ${styles.badgeOk}`}>
+                        в наличии
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className={styles.empty}>
+                    Материалов пока нет
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }
