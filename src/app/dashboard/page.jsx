@@ -24,30 +24,68 @@ export default function DashboardPage() {
       );
   }, []);
 
+  const sidebar = (
+    <>
+      <aside
+        className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
+      >
+        <div className={styles.brand}>Учёт материалов</div>
+        <nav className={styles.nav}>
+          <Link
+            href="/"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Главная
+          </Link>
+          <Link
+            href="/materials"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Материалы
+          </Link>
+          <Link
+            href="/categories"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Категории
+          </Link>
+          <Link
+            href="/assignments"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Назначения
+          </Link>
+        </nav>
+      </aside>
+      {/* подложка под выдвижное меню: тап — закрыть */}
+      <div
+        className={`${styles.overlay} ${menuOpen ? styles.overlayOpen : ""}`}
+        onClick={() => setMenuOpen(false)}
+      />
+    </>
+  );
+
+  const burger = (
+    <button
+      className={styles.burger}
+      onClick={() => setMenuOpen((v) => !v)}
+      aria-label="Меню"
+    >
+      <span />
+      <span />
+      <span />
+    </button>
+  );
+
   if (error)
     return (
       <div className={styles.shell}>
-        <aside
-          className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
-        >
-          <div className={styles.brand}>Учёт материалов</div>
-          <nav className={styles.nav}>
-            <Link
-              href="/"
-              className={styles.navItem}
-              onClick={() => setMenuOpen(false)}
-            >
-              Остатки
-            </Link>
-            <Link
-              href="/categories"
-              className={styles.navItem}
-              onClick={() => setMenuOpen(false)}
-            >
-              Категории
-            </Link>
-          </nav>
-        </aside>
+        {sidebar}
+        {burger}
         <div className={styles.main}>
           <div className={styles.err}>{error}</div>
         </div>
@@ -57,27 +95,8 @@ export default function DashboardPage() {
   if (!data)
     return (
       <div className={styles.shell}>
-        <aside
-          className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
-        >
-          <div className={styles.brand}>Учёт материалов</div>
-          <nav className={styles.nav}>
-            <Link
-              href="/"
-              className={styles.navItem}
-              onClick={() => setMenuOpen(false)}
-            >
-              Остатки
-            </Link>
-            <Link
-              href="/categories"
-              className={styles.navItem}
-              onClick={() => setMenuOpen(false)}
-            >
-              Категории
-            </Link>
-          </nav>
-        </aside>
+        {sidebar}
+        {burger}
         <div className={styles.main}>
           <div className={styles.empty}>Загрузка…</div>
         </div>
@@ -98,39 +117,21 @@ export default function DashboardPage() {
   const categories = ["all", ...data.categories.map((c) => c.name)];
   const lowCount = rows.filter((r) => r.isLow).length;
 
+  const badge = (r) =>
+    r.isNegative ? (
+      <span className={`${styles.badge} ${styles.badgeDanger}`}>в минус</span>
+    ) : r.isLow ? (
+      <span className={`${styles.badge} ${styles.badgeWarn}`}>
+        ниже минимума
+      </span>
+    ) : (
+      <span className={`${styles.badge} ${styles.badgeOk}`}>в наличии</span>
+    );
+
   return (
     <div className={styles.shell}>
-      <button
-        className={styles.burger}
-        onClick={() => setMenuOpen((v) => !v)}
-        aria-label="Меню"
-      >
-        <span />
-        <span />
-        <span />
-      </button>
-
-      <aside
-        className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
-      >
-        <div className={styles.brand}>Учёт материалов</div>
-        <nav className={styles.nav}>
-          <Link
-            href="/"
-            className={styles.navItem}
-            onClick={() => setMenuOpen(false)}
-          >
-            Остатки
-          </Link>
-          <Link
-            href="/categories"
-            className={styles.navItem}
-            onClick={() => setMenuOpen(false)}
-          >
-            Категории
-          </Link>
-        </nav>
-      </aside>
+      {sidebar}
+      {burger}
 
       <div className={styles.main}>
         <div className={styles.page}>
@@ -156,6 +157,7 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {/* Десктоп: таблица */}
           <table className={styles.table}>
             <thead>
               <tr>
@@ -182,21 +184,7 @@ export default function DashboardPage() {
                   <td className={styles.num}>
                     {r.min} {r.unit}
                   </td>
-                  <td>
-                    {r.isNegative ? (
-                      <span className={`${styles.badge} ${styles.badgeDanger}`}>
-                        в минус
-                      </span>
-                    ) : r.isLow ? (
-                      <span className={`${styles.badge} ${styles.badgeWarn}`}>
-                        ниже минимума
-                      </span>
-                    ) : (
-                      <span className={`${styles.badge} ${styles.badgeOk}`}>
-                        в наличии
-                      </span>
-                    )}
-                  </td>
+                  <td>{badge(r)}</td>
                 </tr>
               ))}
               {rows.length === 0 && (
@@ -208,6 +196,40 @@ export default function DashboardPage() {
               )}
             </tbody>
           </table>
+
+          {/* Мобильные: карточки */}
+          <div className={styles.cards}>
+            {rows.map((r) => (
+              <div
+                key={r.id}
+                className={`${styles.card} ${r.isNegative ? styles.cardNegative : ""}`}
+              >
+                <div className={styles.cardTop}>
+                  <span className={styles.cardName}>{r.name}</span>
+                  {badge(r)}
+                </div>
+                <div className={styles.cardRow}>
+                  <span className={styles.cardLabel}>Категория</span>
+                  <span>{r.category_name}</span>
+                </div>
+                <div className={styles.cardRow}>
+                  <span className={styles.cardLabel}>Остаток</span>
+                  <span className={r.isNegative ? styles.negative : ""}>
+                    {r.balance} {r.unit}
+                  </span>
+                </div>
+                <div className={styles.cardRow}>
+                  <span className={styles.cardLabel}>Минимум</span>
+                  <span>
+                    {r.min} {r.unit}
+                  </span>
+                </div>
+              </div>
+            ))}
+            {rows.length === 0 && (
+              <div className={styles.empty}>Материалов пока нет</div>
+            )}
+          </div>
         </div>
       </div>
     </div>

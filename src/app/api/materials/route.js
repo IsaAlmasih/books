@@ -2,92 +2,166 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
-// Список материалов + категории для селекта формы
-export async function GET() {
+// Список материалов (обычный или архивный) + категории для формы
+export async function GET(req) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const [rows, cats] = await Promise.all([
-    pool.query(`SELECT * FROM materials ORDER BY id DESC`),
-    pool.query(`SELECT id, name FROM categories ORDER BY name`),
-  ]);
+  try {
+    const { searchParams } = new URL(req.url);
+    const archived = searchParams.get("archived") === "1";
+    const archFilter = archived ? "m.is_archived = true" : "NOT m.is_archived";
 
-  return NextResponse.json({ rows: rows.rows, categories: cats.rows });
+    const [materials, categories] = await Promise.all([
+      pool.query(
+        `SELECT m.id, m.name, m.unit, m.min_balance, m.price,
+                m.category_id, m.is_archived, m.archived_at,
+                c.name AS category_name,
+                COALESCE(SUM(CASE WHEN t.type = 'in' THEN t.qty
+                                  WHEN t.type = 'out' THEN -t.qty END), 0) AS balance
+           FROM materials m
+           LEFT JOIN categories c ON c.id = m.category_id
+           LEFT JOIN transactions t ON t.material_id = m.id
+          WHERE ${archFilter}
+          GROUP BY m.id, c.name
+          ORDER BY m.name`,
+      ),
+      pool.query(`SELECT id, name FROM categories ORDER BY name`),
+    ]);
+    return NextResponse.json({
+      rows: materials.rows,
+      categories: categories.rows,
+    });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json(
+      { error: "Не удалось загрузить материалы: " + e.message },
+      { status: 500 },
+    );
+  }
 }
 
-// Создание материала (+ опциональный начальный приход)
+// Создание материала
 export async function POST(req) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
-  const name = (body.name || "").trim();
-  const category_id = Number(body.category_id);
-  const unit = (body.unit || "шт").trim();
-  const min_balance = Number(body.min_balance) || 0;
-  const price =
-    body.price === "" || body.price == null ? null : Number(body.price);
-  const initialQty =
-    body.initial_qty === "" || body.initial_qty == null
-      ? 0
-      : Number(body.initial_qty);
-
-  if (!name) {
-    return NextResponse.json({ error: "Укажите название" }, { status: 400 });
-  }
-  if (!category_id) {
-    return NextResponse.json({ error: "Выберите категорию" }, { status: 400 });
-  }
-  if (initialQty < 0) {
-    return NextResponse.json(
-      { error: "Начальный остаток не может быть отрицательным" },
-      { status: 400 },
-    );
-  }
-
-  const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    const body = await req.json();
+    const name = (body.name || "").trim();
+    const category_id = Number(body.category_id);
 
-    // Защита от дублей: материал с таким именем уже есть?
-    const dup = await client.query(
-      `SELECT id FROM materials WHERE lower(name) = lower($1) LIMIT 1`,
-      [name],
-    );
-    if (dup.rows.length > 0) {
-      await client.query("ROLLBACK");
+    if (!name || !category_id) {
       return NextResponse.json(
-        { error: "Материал с таким названием уже есть" },
-        { status: 409 },
+        { error: "Название и категория обязательны" },
+        { status: 400 },
       );
     }
 
-    const res = await client.query(
+    const res = await pool.query(
       `INSERT INTO materials (name, category_id, unit, min_balance, price)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [name, category_id, unit, min_balance, price],
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [
+        name,
+        category_id,
+        body.unit || "шт",
+        Number(body.min_balance) || 0,
+        Number(body.price) || 0,
+      ],
     );
-    const materialId = res.rows[0].id;
 
-    if (initialQty > 0) {
-      await client.query(
-        `INSERT INTO transactions (material_id, type, qty, unit_price, created_by)
-         VALUES ($1, 'in', $2, $3, $4)`,
-        [materialId, initialQty, price, session.userId ?? 1],
+    return NextResponse.json({ ok: true, id: res.rows[0].id }, { status: 201 });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json(
+      { error: "Не удалось сохранить материал: " + e.message },
+      { status: 500 },
+    );
+  }
+}
+
+// Отправка в архив и возврат из архива
+export async function PATCH(req) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json();
+    const id = Number(body.id);
+    if (!id) {
+      return NextResponse.json(
+        { error: "Не указан материал" },
+        { status: 400 },
       );
     }
 
-    await client.query("COMMIT");
-    return NextResponse.json({ ok: true, id: materialId }, { status: 201 });
+    const toArchive = body.archived !== false;
+    const res = await pool.query(
+      `UPDATE materials
+          SET is_archived = $1,
+              archived_at = CASE WHEN $1 THEN now() ELSE NULL END
+        WHERE id = $2
+        RETURNING id, archived_at`,
+      [toArchive, id],
+    );
+    if (res.rows.length === 0) {
+      return NextResponse.json(
+        { error: "Материал не найден" },
+        { status: 404 },
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      archived_at: res.rows[0].archived_at,
+    });
   } catch (e) {
-    await client.query("ROLLBACK");
     console.error(e);
-    return NextResponse.json({ error: "Ошибка сохранения" }, { status: 500 });
-  } finally {
-    client.release();
+    return NextResponse.json(
+      { error: "Ошибка сохранения: " + e.message },
+      { status: 500 },
+    );
+  }
+}
+
+// Жёсткое удаление (на крайний случай — стирает и историю транзакций)
+export async function DELETE(req) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const id = Number(searchParams.get("id"));
+
+  if (!id) {
+    return NextResponse.json({ error: "Не указан материал" }, { status: 400 });
+  }
+
+  try {
+    await pool.query(`DELETE FROM transactions WHERE material_id = $1`, [id]);
+    const res = await pool.query(
+      `DELETE FROM materials WHERE id = $1 RETURNING id`,
+      [id],
+    );
+    if (res.rows.length === 0) {
+      return NextResponse.json(
+        { error: "Материал не найден" },
+        { status: 404 },
+      );
+    }
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json(
+      { error: "Ошибка удаления: " + e.message },
+      { status: 500 },
+    );
   }
 }

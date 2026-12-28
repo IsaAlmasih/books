@@ -11,12 +11,14 @@ export async function GET() {
   const [rows, cats] = await Promise.all([
     pool.query(
       `SELECT m.id, m.name, m.unit, m.min_balance, m.price,
+              m.is_archived,
               c.name AS category_name,
               COALESCE(SUM(CASE WHEN t.type = 'in' THEN t.qty
                                 WHEN t.type = 'out' THEN -t.qty END), 0) AS balance
        FROM materials m
        LEFT JOIN categories c ON c.id = m.category_id
        LEFT JOIN transactions t ON t.material_id = m.id
+       WHERE NOT m.is_archived
        GROUP BY m.id, c.name
        ORDER BY m.id DESC`,
     ),

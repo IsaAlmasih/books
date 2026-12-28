@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import styles from "./styles.module.css";
 
 export default function CategoriesPage() {
   const [rows, setRows] = useState([]);
-  const [users, setUsers] = useState([]);
   const [name, setName] = useState("");
-  const [assign, setAssign] = useState({ category_id: "", responsible_id: "" });
   const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [assigning, setAssigning] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const load = useCallback(() => {
     fetch("/api/categories")
@@ -25,13 +23,6 @@ export default function CategoriesPage() {
 
   useEffect(() => {
     load();
-    fetch("/api/users")
-      .then(async (r) => {
-        if (!r.ok) throw new Error();
-        return r.json();
-      })
-      .then((d) => setUsers(d.rows || []))
-      .catch(() => {});
   }, [load]);
 
   async function handleAddCategory(e) {
@@ -55,116 +46,134 @@ export default function CategoriesPage() {
     }
   }
 
-  async function handleAssign(e) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    setAssigning(true);
-    try {
-      const r = await fetch("/api/categories", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(assign),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "Ошибка сохранения");
-      load();
-      const cat = rows.find((c) => String(c.id) === String(assign.category_id));
-      const who = users.find(
-        (u) => String(u.id) === String(assign.responsible_id),
-      );
-      setNotice(
-        who
-          ? `Ответственный за «${cat?.name}» — ${who.name}`
-          : `С категории «${cat?.name}» ответственный снят`,
-      );
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setAssigning(false);
+    async function handleDelete(id) {
+      if (
+        !confirm("Удалить категорию? Материалы из неё останутся без категории.")
+      )
+        return;
+      setError(null);
+      try {
+        const r = await fetch(`/api/categories?id=${id}`, {
+          method: "DELETE",
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "Ошибка удаления");
+        load();
+      } catch (err) {
+        setError(err.message);
+      }
     }
-  }
+
+
+  const sidebar = (
+    <>
+      <aside
+        className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}
+      >
+        <div className={styles.brand}>Учёт материалов</div>
+        <nav className={styles.nav}>
+          <Link
+            href="/dashboard"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Главная
+          </Link>
+          <Link
+            href="/materials"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Материалы
+          </Link>
+          <Link
+            href="/assignments"
+            className={styles.navItem}
+            onClick={() => setMenuOpen(false)}
+          >
+            Назначения
+          </Link>
+        </nav>
+      </aside>
+      {/* подложка под выдвижное меню: тап — закрыть */}
+      <div
+        className={`${styles.overlay} ${menuOpen ? styles.overlayOpen : ""}`}
+        onClick={() => setMenuOpen(false)}
+      />
+    </>
+  );
+
+  const burger = (
+    <button
+      className={styles.burger}
+      onClick={() => setMenuOpen((v) => !v)}
+      aria-label="Меню"
+    >
+      <span />
+      <span />
+      <span />
+    </button>
+  );
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Категории</h1>
+    <div className={styles.shell}>
+      {sidebar}
+      {burger}
 
-      {error && <div className={styles.err}>{error}</div>}
-      {notice && <div className={styles.notice}>{notice}</div>}
+      <div className={styles.main}>
+        <div className={styles.page}>
+          <h1 className={styles.title}>Категории</h1>
+          <p className={styles.subtitle}>Добавьте категорию для материалов.</p>
 
-      <form className={styles.form} onSubmit={handleAddCategory}>
-        <input
-          className={styles.input}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Например: Крепёж"
-          required
-        />
-        <button className={styles.submit} disabled={saving}>
-          {saving ? "Добавляю…" : "Добавить"}
-        </button>
-      </form>
+          {error && <div className={styles.err}>{error}</div>}
 
-      <form className={styles.form} onSubmit={handleAssign}>
-        <select
-          className={styles.input}
-          value={assign.category_id}
-          onChange={(e) =>
-            setAssign((f) => ({ ...f, category_id: e.target.value }))
-          }
-          required
-        >
-          <option value="">— категория —</option>
-          {rows.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.input}
-          value={assign.responsible_id}
-          onChange={(e) =>
-            setAssign((f) => ({ ...f, responsible_id: e.target.value }))
-          }
-        >
-          <option value="">— без ответственного —</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
-        <button className={styles.submit} disabled={assigning}>
-          {assigning ? "Назначаю…" : "Назначить"}
-        </button>
-      </form>
+          <form className={styles.form} onSubmit={handleAddCategory}>
+            <input
+              className={styles.input}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Например: Клининг"
+              required
+            />
+            <button className={styles.submit} disabled={saving}>
+              {saving ? "Добавляю…" : "Добавить"}
+            </button>
+          </form>
 
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th>Название</th>
-            <th>Ответственный</th>
-            <th className={styles.num}>Материалов</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((c) => (
-            <tr key={c.id}>
-              <td>{c.name}</td>
-              <td>{c.responsible_name || "—"}</td>
-              <td className={styles.num}>{c.materials_count}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={3} className={styles.empty}>
-                Категорий пока нет
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Название</th>
+                <th className={styles.num}>Материалов</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.name}</td>
+                  <td className={styles.num}>{c.materials_count}</td>
+                  <td>
+                    <button
+                      className={styles.deleteBtn}
+                      onClick={() => handleDelete(c.id)}
+                    >
+                      Удалить
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={3} className={styles.empty}>
+                    Категорий пока нет
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

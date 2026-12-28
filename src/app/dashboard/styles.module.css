@@ -2,7 +2,6 @@
   max-width: 960px;
   margin: 0 auto;
   padding: 24px 16px;
-  font-family: inherit;
 }
 
 .header {
@@ -52,6 +51,7 @@
   font-size: 14px;
 }
 
+/* ── Таблица ── */
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -150,9 +150,9 @@
 .burger {
   display: none;
   position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 30;
+  top: 10px;
+  left: 10px;
+  z-index: 70;
   width: 40px;
   height: 40px;
   border: none;
@@ -172,10 +172,28 @@
   background: #e5e7eb;
 }
 
-/* ── Узкий экран: панель прячется, полоски появляются ── */
-@media (max-width: 350px) {
+/* ── Подложка под выдвижное меню ── */
+.overlay {
+  display: none;
+}
+
+/* ── Карточки по умолчанию скрыты (десктоп видит таблицу) ── */
+.cards {
+  display: none;
+}
+
+@media (max-width: 768px) {
   .burger {
     display: flex;
+  }
+
+  .page {
+    padding-top: 52px;
+  }
+
+  .filters {
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .sidebar {
@@ -183,12 +201,70 @@
     top: 0;
     left: 0;
     bottom: 0;
-    z-index: 20;
+    z-index: 80;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    transition: transform 0.25s ease;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.25);
   }
 
   .sidebarOpen {
     transform: translateX(0);
+  }
+
+  .overlayOpen {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 60;
+  }
+
+  .table {
+    display: none;
+  }
+
+  .cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cardNegative {
+    border-color: #fca5a5;
+    background: #fef2f2;
+  }
+
+  .cardTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cardName {
+    font-weight: 600;
+    font-size: 15px;
+  }
+
+  .cardRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .cardLabel {
+    color: #6b7280;
+    flex-shrink: 0;
   }
 }

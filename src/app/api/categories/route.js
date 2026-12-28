@@ -37,7 +37,7 @@ export async function POST(req) {
   try {
     const res = await pool.query(
       `INSERT INTO categories (name, owner_id) VALUES ($1, $2) RETURNING id`,
-      [name, session.userId ?? 1],
+      [name, session.uid],
     );
     return NextResponse.json({ ok: true, id: res.rows[0].id }, { status: 201 });
   } catch (e) {
@@ -89,3 +89,38 @@ export async function PATCH(req) {
     return NextResponse.json({ error: "Ошибка сохранения" }, { status: 500 });
   }
 }
+
+// Удаление категории; материалы остаются без категории
+export async function DELETE(req) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const id = Number(searchParams.get("id"));
+
+  if (!id) {
+    return NextResponse.json({ error: "Не указана категория" }, { status: 400 });
+  }
+
+  try {
+    // сначала отвязываем материалы: category_id = NULL
+    await pool.query(
+      `UPDATE materials SET category_id = NULL WHERE category_id = $1`,
+      [id],
+    );
+    const res = await pool.query(
+      `DELETE FROM categories WHERE id = $1 RETURNING id`,
+      [id],
+    );
+    if (res.rows.length === 0) {
+      return NextResponse.json({ error: "Категория не найдена" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Ошибка удаления" }, { status: 500 });
+  }
+}
+
