@@ -1,4 +1,9 @@
 import { Pool } from "pg";
+console.log(
+  "[db-check] DATABASE_URL:",
+  process.env.DATABASE_URL ? "ЕСТЬ" : "НЕТ",
+);
+
 
 const connectionString = process.env.DATABASE_URL;
 
