@@ -29,6 +29,7 @@ export async function POST(req) {
 
   const body = await req.json();
   const name = (body.name || "").trim();
+  const comment = (body.comment || "").trim() || null;
 
   if (!name) {
     return NextResponse.json({ error: "Укажите название" }, { status: 400 });
@@ -36,8 +37,8 @@ export async function POST(req) {
 
   try {
     const res = await pool.query(
-      `INSERT INTO categories (name, owner_id) VALUES ($1, $2) RETURNING id`,
-      [name, session.uid],
+      `INSERT INTO categories (name, comment, owner_id) VALUES ($1, $2, $3) RETURNING id`,
+      [name, comment, session.uid],
     );
     return NextResponse.json({ ok: true, id: res.rows[0].id }, { status: 201 });
   } catch (e) {
@@ -101,7 +102,10 @@ export async function DELETE(req) {
   const id = Number(searchParams.get("id"));
 
   if (!id) {
-    return NextResponse.json({ error: "Не указана категория" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Не указана категория" },
+      { status: 400 },
+    );
   }
 
   try {
@@ -115,7 +119,10 @@ export async function DELETE(req) {
       [id],
     );
     if (res.rows.length === 0) {
-      return NextResponse.json({ error: "Категория не найдена" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Категория не найдена" },
+        { status: 404 },
+      );
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
@@ -123,4 +130,3 @@ export async function DELETE(req) {
     return NextResponse.json({ error: "Ошибка удаления" }, { status: 500 });
   }
 }
-

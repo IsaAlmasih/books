@@ -113,13 +113,6 @@ export default function AssignmentsPage() {
             Категории
           </Link>
           <Link
-            href="/categories/assign"
-            className={styles.navItem}
-            onClick={() => setMenuOpen(false)}
-          >
-            Назначение категорий
-          </Link>
-          <Link
             href="/assignments"
             className={styles.navItem}
             onClick={() => setMenuOpen(false)}

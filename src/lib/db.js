@@ -14,6 +14,3 @@ export const pool = connectionString
       password: process.env.DB_PASSWORD,
       max: 10,
     });
-
-// Быстрая проверка при старте: node -r dotenv/config src/lib/db-check.js
-// (или просто выполни запрос вручную после запуска)
