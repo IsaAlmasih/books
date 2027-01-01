@@ -16,7 +16,7 @@ export async function GET(req) {
 
     const [materials, categories] = await Promise.all([
       pool.query(
-        `SELECT m.id, m.name, m.unit, m.min_balance, m.price,
+        `SELECT m.id, m.name, m.unit, m.price,
                 m.category_id, m.is_archived, m.archived_at,
                 c.name AS category_name,
                 COALESCE(SUM(CASE WHEN t.type = 'in' THEN t.qty
@@ -43,7 +43,7 @@ export async function GET(req) {
   }
 }
 
-// Создание материала
+// Создание материала (+ начальный приход с датой)
 export async function POST(req) {
   const session = await getSession();
   if (!session) {
@@ -54,6 +54,10 @@ export async function POST(req) {
     const body = await req.json();
     const name = (body.name || "").trim();
     const category_id = Number(body.category_id);
+    const qty = Number(body.qty) || 0;
+    const price = Number(body.price) || 0;
+    // если дату не передали — считаем приход сегодняшним
+    const tDate = body.date || new Date().toISOString().slice(0, 10);
 
     if (!name || !category_id) {
       return NextResponse.json(
@@ -62,20 +66,34 @@ export async function POST(req) {
       );
     }
 
-    const res = await pool.query(
-      `INSERT INTO materials (name, category_id, unit, min_balance, price)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id`,
-      [
-        name,
-        category_id,
-        body.unit || "шт",
-        Number(body.min_balance) || 0,
-        Number(body.price) || 0,
-      ],
-    );
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
 
-    return NextResponse.json({ ok: true, id: res.rows[0].id }, { status: 201 });
+      const res = await client.query(
+        `INSERT INTO materials (name, category_id, unit, price)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        [name, category_id, body.unit || "шт", price],
+      );
+      const materialId = res.rows[0].id;
+
+      if (qty > 0) {
+        await client.query(
+          `INSERT INTO transactions (material_id, type, qty, price, date, created_by)
+           VALUES ($1, 'in', $2, $3, $4, $5)`,
+          [materialId, qty, price, tDate, session.id],
+        );
+      }
+
+      await client.query("COMMIT");
+      return NextResponse.json({ ok: true, id: materialId }, { status: 201 });
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
   } catch (e) {
     console.error(e);
     return NextResponse.json(

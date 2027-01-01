@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import styles from "./styles.module.css";
+import BalanceEditor from "../../components/BalanceEditor";
+
 
 export default function MaterialsPage() {
   const [rows, setRows] = useState([]);
@@ -130,7 +132,6 @@ export default function MaterialsPage() {
                 <th>Категория</th>
                 <th className={styles.num}>Ед.</th>
                 <th className={styles.num}>Остаток</th>
-                <th className={styles.num}>Мин.</th>
                 <th className={styles.num}>Цена</th>
                 <th></th>
               </tr>
@@ -141,8 +142,8 @@ export default function MaterialsPage() {
                   <td>{m.name}</td>
                   <td>{m.category_name || "—"}</td>
                   <td className={styles.num}>{m.unit || "—"}</td>
-                  <td className={styles.num}>{Number(m.balance) || 0}</td>
-                  <td className={styles.num}>{m.min_balance || "—"}</td>
+                  <td className={styles.num}><BalanceEditor material={m} onSaved={load} />
+                  </td>
                   <td className={styles.num}>{m.price ?? "—"}</td>
                   <td>
                     <button
@@ -156,7 +157,7 @@ export default function MaterialsPage() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className={styles.empty}>
+                  <td colSpan={6} className={styles.empty}>
                     Материалов пока нет
                   </td>
                 </tr>

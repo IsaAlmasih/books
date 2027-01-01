@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-// общие стили сайдбара и каркаса лежат в materials/styles.module.css
 import shellStyles from "../styles.module.css";
-// локальные стили формы — в своей папке
 import styles from "./styles.module.css";
 
 const UNITS = ["шт", "л", "кг", "м", "м²", "упак"];
@@ -17,9 +15,9 @@ export default function NewMaterialPage() {
     name: "",
     category_id: "",
     unit: "шт",
-    min_balance: "",
     price: "",
-    initial_qty: "",
+    qty: "",
+    date: new Date().toISOString().slice(0, 10),
   });
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -104,9 +102,7 @@ export default function NewMaterialPage() {
         </nav>
       </aside>
       <div
-        className={`${shellStyles.overlay} ${
-          menuOpen ? shellStyles.overlayOpen : ""
-        }`}
+        className={`${shellStyles.overlay} ${menuOpen ? shellStyles.overlayOpen : ""}`}
         onClick={() => setMenuOpen(false)}
       />
     </>
@@ -181,21 +177,6 @@ export default function NewMaterialPage() {
               </label>
 
               <label className={styles.label}>
-                Минимум
-                <input
-                  className={styles.input}
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={form.min_balance}
-                  onChange={set("min_balance")}
-                  placeholder="0"
-                />
-              </label>
-            </div>
-
-            <div className={styles.row}>
-              <label className={styles.label}>
                 Цена за единицу
                 <input
                   className={styles.input}
@@ -207,17 +188,29 @@ export default function NewMaterialPage() {
                   placeholder="0"
                 />
               </label>
+            </div>
 
+            <div className={styles.row}>
               <label className={styles.label}>
-                Начальный остаток
+                Приход
                 <input
                   className={styles.input}
                   type="number"
                   min="0"
                   step="any"
-                  value={form.initial_qty}
-                  onChange={set("initial_qty")}
+                  value={form.qty}
+                  onChange={set("qty")}
                   placeholder="0"
+                />
+              </label>
+
+              <label className={styles.label}>
+                Дата прихода
+                <input
+                  className={styles.input}
+                  type="date"
+                  value={form.date}
+                  onChange={set("date")}
                 />
               </label>
             </div>
